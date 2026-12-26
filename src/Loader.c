@@ -10,8 +10,8 @@
 *	patches over us. Header1.S frees everything else once the hooks are gone,
 *	or right away if we don't arm any.
 *
-*	The loader returns at once unless the user holds Option or a test flag is
-*	set. Otherwise it grows the system heap, allocates the state block
+*	The loader returns at once unless the user holds Option or B, or a test
+*	flag is set. Otherwise it grows the system heap, allocates the state block
 *	(PickerShared), reads stage 2 into the heap and calls StartPicker
 *	(Picker.c). Both stay when the picker arms a hook, until the ROM boots, or
 *	steers the ROM.
@@ -35,7 +35,8 @@
 #include "Picker.h"
 #include "SCSI.h"
 
-#define kOptionKey		0x3A		/* Key code */
+#define kOptionKey		0x3A		/* Key codes */
+#define kBKey			0x0B
 #define kKeyboardTicks	30			/* How long to wait for the keyboard to report */
 #define kWaitSpinLimit	4000000L	/* Give up after a few seconds on any CPU */
 #define kSysHeapFree	(32 * 1024L)	/* System heap to leave free for the boot */
@@ -57,14 +58,21 @@ OwnDisk			gOwnDisk;
 /* mkpicker.py finds this through the header and sets the rest */
 PickerConfig	gConfig = { .magic = 'BPCF', .builtModes = kBuildModes };
 
-/* Check Option key in the keymap low memory global */
-static Boolean IsOptionDown(void)
+/*
+ * Check a key in the KeyMap low memory global.
+ */
+#define IsKeyDown(key)	((LMByte(kLMKeyMap + ((key) >> 3)) & (1 << ((key) & 7))) != 0)
+
+/*
+ * Check for Option, or B because some alternative ROMs already use Option.
+ */
+static Boolean IsMenuKeyDown(void)
 {
-	return (LMByte(kLMKeyMap + (kOptionKey >> 3)) & (1 << (kOptionKey & 7))) != 0;
+	return IsKeyDown(kOptionKey) || IsKeyDown(kBKey);
 }
 
 /*
- * Check whether the user holds Option. We don't use the mouse button because
+ * Check whether the user wants the menu. We don't use the mouse button because
  * the ROM ejects floppies when it's down at startup.
  */
 static Boolean WantMenu(Boolean waitKeyboard)
@@ -76,14 +84,14 @@ static Boolean WantMenu(Boolean waitKeyboard)
 	if (waitKeyboard)
 	{
 		/* We were run with interrupts off (MacPlus), wait a bit after enabling
-		 * them for the keyboard to get a chance to tell us about the option key
+		 * them for the keyboard to get a chance to tell us about the keys
 		 */
 		start = LMLong(kLMTicks);
 		for (spin = 0; spin < kWaitSpinLimit; spin++)
-			if (LMLong(kLMTicks) - start >= kKeyboardTicks || IsOptionDown())
+			if (LMLong(kLMTicks) - start >= kKeyboardTicks || IsMenuKeyDown())
 				break;
 	}
-	return IsOptionDown();
+	return IsMenuKeyDown();
 }
 
 /*
@@ -258,7 +266,7 @@ long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
 
 	/* The Mac Plus ROM calls drivers with interrupts disabled, before Ticks
 	 * and the keyboard work. Enable them while the picker runs, and give the
-	 * keyboard a moment to report the Option key.
+	 * keyboard a moment to report the keys.
 	 */
 	saveSR = GetSR();
 	if (saveSR & kIntMask)

@@ -97,7 +97,7 @@ _Static_assert(__builtin_offsetof(PickerConfig, builtModes) == 18, "BUILT_MODES 
 
 enum
 {
-	kCfgAlwaysShow	= 0x01,		/* Show the menu without Option */
+	kCfgAlwaysShow	= 0x01,		/* Show the menu without a key */
 	kCfgAutoChoose	= 0x02,		/* Tests: choose autoID/autoIndex */
 	kCfgSetPRAM		= 0x04,		/* Tests: also set the PRAM default */
 	kCfgNoDriveQ	= 0x08,		/* Tests, ImmediateMode only: don't change the drive queue */

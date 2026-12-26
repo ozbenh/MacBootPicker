@@ -100,7 +100,7 @@ def main():
     p.add_argument('driver', help='Picker.bin')
     p.add_argument('image', help='disk image to write')
     p.add_argument('--size-mb', type=int, default=2)
-    p.add_argument('--always-show', action='store_true', help='show the menu without Option')
+    p.add_argument('--always-show', action='store_true', help='show the menu without holding a key')
     p.add_argument('--auto', metavar='ID:PART',
                    help='tests: choose HFS partition PART (from 0) of SCSI ID, no menu; or'
                    ' drive:N, drive N of the queue (boot-time menu: a floppy is drive 1)')

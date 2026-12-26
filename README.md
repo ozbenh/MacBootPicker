@@ -20,6 +20,9 @@ For example: `HD6.hda`
 During boot, hold the Option key (On the Mac Plus, you might have to wait until
 the beep and start pressing it at that point).
 
+You can also hold B instead, for alternative ROMs that already use Option, such as
+GT2ROM.
+
 You then get a boot selector of the volumes of every drive: SCSI disks and their
 volumes, floppies, HD20s, and the drives of any other driver loaded at that point.
 
@@ -100,7 +103,7 @@ Once the binaries are built, `tools/mkpicker.py` can be used to customize the im
 | Option | |
 |---|---|
 | `--log` | writes a log back to blocks 128-131 of the picker disk |
-| `--always-show` | shows the menu without Option |
+| `--always-show` | shows the menu without holding a key |
 | `--mode read-hook`, `--mode fake-drive`, `--mode immediate` | chooses the mode if several are built (default: the first one built, in this order) |
 | `--auto ID:PART` | tests: chooses HFS partition PART (from 0) of SCSI ID, no menu |
 | `--auto drive:N` | tests: chooses drive N of the drive queue, any driver (a floppy: 1 or 2) |
