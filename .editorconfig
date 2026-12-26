@@ -1,0 +1,21 @@
+# EditorConfig (https://editorconfig.org): VS Code, JetBrains, Vim, Emacs...
+
+root = true
+
+[*]
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+
+# The sources: tabs, 4 columns wide
+[src/*]
+indent_style = tab
+indent_size = 4
+tab_width = 4
+
+[Makefile]
+indent_style = tab
+
+[*.{py,sh}]
+indent_style = space
+indent_size = 4

@@ -1,0 +1,133 @@
+# MacBootPicker
+
+[![GitHub release](https://img.shields.io/github/v/release/ozbenh/MacBootPicker)](https://github.com/ozbenh/MacBootPicker/releases/latest)
+
+A startup disk menu for old Macs masquerading as a SCSI driver.
+
+Currently for use with BlueSCSI or equivalent but should work
+anywhere (or on emulators).
+
+![App Screenshot](./assets/menu.png)
+
+## Usage
+
+Download `picker.img` from the [latest release](https://github.com/ozbenh/MacBootPicker/releases/latest).
+
+Install it as your last SCSI disk image on your BlueSCSI (or equivalent).
+
+For example: `HD6.hda`
+
+During boot, hold the Option key (On the Mac Plus, you might have to wait until
+the beep and start pressing it at that point).
+
+You then get a boot selector of the volumes of every drive: SCSI disks and their
+volumes, floppies, HD20s, and the drives of any other driver loaded at that point.
+
+Use the mouse or the arrow keys (or tab/shift-tab) & enter to select and boot
+from a volume; a double-click boots it too. The selection starts on a bootable
+floppy if one is present, else on the default startup volume, marked with a dot.
+
+Rescan (or R) reads every drive again.
+
+**Note:** An HD20 that isn't ready, such as one without an image in Snow, takes
+up to around 20 seconds to fail each read, which can delay the display of the
+menu on those machines.
+
+From the Mac SE onwards, Space (or a click left of the volume, where the dot
+goes) makes the selected volume the default in PRAM for the next boots.
+
+**Note:** With some disk drivers (Apple HD SC Setup, LIDO, Silverlining), most
+Macs only remember the disk, not the volume, and boot its first one. The dot shows
+the volume that will boot. On Power Macs, some of these drivers also make the ROM
+wait some 20 seconds more at each boot.
+
+**Note:** The "?" disk can show briefly before the menu, always on the Mac Plus.
+
+## Building
+
+You will need [Retro68](https://github.com/autc04/Retro68) and Python 3.
+
+    make RETRO68=.../Retro68-build/toolchain
+
+This produces this 2MB image: `build/picker.img`
+
+### Extra build options ###
+
+To keep the MacsBug function names in the code (they take some memory):
+
+    make MACSBUG=1
+
+This is mostly pointless though as MacsBug loads way after us.
+
+There are other options to enable different modes of operation, see below.
+
+### Modes ###
+
+MacBootPicker operates as a fake SCSI hard disk driver on a SCSI disk.
+
+It gets loaded by the ROM at boot during SCSI discovery, and can operate in three
+different ways depending on how it's built. These are various iterations of the
+mechanism during development, I kept them all around in case we hit corner cases
+where one works better than the other. I will eventually remove the ones other
+than the default if it proves stable long term.
+
+
+- **ReadHookMode** (the default) patches the _Read trap, and shows the menu once the
+ROM has loaded all drivers and starts to boot. This has proven to be the most reliable
+across the board in my (albeit limited) testing. The patch is removed before booting.
+
+- **FakeDriveMode** also waits for the ROM to boot, but it installs a driver for an
+extra fake drive at the head of the drive queue instead. This is in some ways nicer,
+but hits a few limitations. Notably, on the SE and newer, the ROM will boot a PRAM
+default device that has a drive number above 15 before our fake drive, so things won't
+work with too many volumes. On some models (LC, Quadra 800), a bootable floppy also boots
+before it, without the menu. The mechanism is also slightly more complex.
+
+- **ImmediateMode** is older and simpler: it shows the menu as soon as the ROM loads
+our driver (from the highest SCSI ID to the lowest, hence the suggestion to use ID 6).
+It only lists (and works with) SCSI disks. It can be flaky at identifying partitions
+though: it goes by their size and order, and can mix up two partitions of the same
+size if the disk's driver adds them in an order of its own.
+
+Only ReadHookMode is built by default. You can choose which ones to build:
+
+    make READ_HOOK_MODE=1 FAKE_DRIVE_MODE=1 IMMEDIATE_MODE=1
+
+Once the binaries are built, `tools/mkpicker.py` can be used to customize the images:
+
+    python3 tools/mkpicker.py build/Picker.bin picker.img --log
+
+| Option | |
+|---|---|
+| `--log` | writes a log back to blocks 128-131 of the picker disk |
+| `--always-show` | shows the menu without Option |
+| `--mode read-hook`, `--mode fake-drive`, `--mode immediate` | chooses the mode if several are built (default: the first one built, in this order) |
+| `--auto ID:PART` | tests: chooses HFS partition PART (from 0) of SCSI ID, no menu |
+| `--auto drive:N` | tests: chooses drive N of the drive queue, any driver (a floppy: 1 or 2) |
+| `--auto` with `--always-show` | tests: the menu moves its selection to that volume, a row every 2 s, and chooses it |
+| `--set-pram` | tests: `--auto` also makes its choice the default startup volume, as Space does |
+| `--no-driveq`, `--no-bootmask` | tests: without one of the internal selection mechanisms (`--no-driveq`: ImmediateMode only) |
+
+To read the log of a disk image:
+
+    dd if=picker.img bs=512 skip=128 count=4 status=none | tr -d '\0' | tr '\r' '\n'
+
+## Changelog
+
+### 1.0 - 2026-12-26 : Initial release
+
+## TODO
+
+* Test test test ...
+* ATA support (ATA drives are detected by the picker already, but it needs to be loaded from a SCSI one).
+* Chain load a real driver so this can be installed on a disk with other things rather than dedicating a whole SCSI ID to it
+* Ability to chain load a CD-ROM driver -> enable CD booting on machines where the ROM can't
+* Control BlueSCSI CD changer to select boot CD
+* Other BlueSCSI specific goodies ?
+* Add an installer to "patch" in an existing disk (if there's room)
+* Dig into HFS and select blessed system folder ?
+* ....
+
+## License
+
+GPL version 2 or later, see [LICENSE](LICENSE).

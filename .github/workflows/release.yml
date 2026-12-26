@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Pushing a tag such as v1.0 builds picker.img and publishes a release with it.
+# The menu shows the version of the tag.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+']
+
+env:
+  # Official Retro68 image of 2026-12-13. It only has a "latest" tag, so use its digest
+  RETRO68_IMAGE: ghcr.io/autc04/retro68@sha256:4209fcd19d391ea8b5323f8e74453ec4e12f8e1c1b496070e77b009c43e70096
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          docker run --rm -v "$PWD:/src" -w /src "$RETRO68_IMAGE" \
+            make RETRO68=/Retro68-build/toolchain VERSION_MAJOR=${v%.*} VERSION_MINOR=${v#*.}
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/picker.img --verify-tag \
+            --title "MacBootPicker ${GITHUB_REF_NAME#v}" \
+            --notes "Install picker.img as the last SCSI disk (ID 6). See README.md."
