@@ -131,6 +131,18 @@ To read the log of a disk image:
 * Dig into HFS and select blessed system folder ?
 * ....
 
+## Use of AI
+
+AI is a tool. It doesn't replace human judgment. I welcome its use for contributions
+but the submitter takes full ownership of the code and/or its defects and needs to show
+full understanding of what is contributed.
+
+I used AI myself in developing MacBootPicker. A bulk of the mechanisms originate in code
+I wrote almost 30 years ago, but bringing things up in Retro68, testing accross models
+in emulators, and various experiments that led to the current implementation were AI driven,
+the code in its current form is a mix of code I wrote, code Claude wrote, and code Claude
+wrote but I had it heavily reworked until it's pretty much what I would have written.
+
 ## License
 
 GPL version 2 or later, see [LICENSE](LICENSE).
