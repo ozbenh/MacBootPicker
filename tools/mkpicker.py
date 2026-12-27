@@ -61,7 +61,8 @@ def map_entry(count, start, size, name, ptype, status, boot=None):
     return e
 
 
-def configure(driver, stage1_blocks, args):
+def configure(driver, args, stage2_start, log_block):
+    """Fill the settings (PickerConfig in Picker.h) of the driver."""
     config = struct.unpack_from('>H', driver, CONFIG_FIELD)[0]
     if driver[config:config + 4] != b'BPCF':
         sys.exit('no BPCF settings at offset %d of the driver' % config)
@@ -89,17 +90,44 @@ def configure(driver, stage1_blocks, args):
     if args.no_driveq and mode != 'immediate':
         sys.exit('--no-driveq is for the immediate mode only')
     driver[config + BUILT_MODES + 1] = MODES[mode]
-    log_block = LOG_START if args.log else 0
-    stage2_blocks = (len(driver) + BLOCK - 1) // BLOCK - stage1_blocks
+    stage2_blocks = (len(driver) + BLOCK - 1) // BLOCK - stage1_blocks(driver)
     struct.pack_into('>BBhIIH', driver, config + 4, flags, auto_id, auto_index,
-                     log_block, DRIVER_START + stage1_blocks, stage2_blocks)
+                     log_block, stage2_start, stage2_blocks)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument('driver', help='Picker.bin')
-    p.add_argument('image', help='disk image to write')
-    p.add_argument('--size-mb', type=int, default=2)
+def stage1_size(driver):
+    return struct.unpack_from('>I', driver, 14)[0]
+
+
+def stage1_blocks(driver):
+    return (stage1_size(driver) + BLOCK - 1) // BLOCK
+
+
+def load_driver(path):
+    """Read the driver from Picker.bin, or from a picker disk image, and check it."""
+    driver = bytearray(open(path, 'rb').read())
+    if driver[:2] == b'ER' and driver[DRIVER_START * BLOCK + 4:][:4] == b'BPKR':
+        driver = driver[DRIVER_START * BLOCK:]
+        config = struct.unpack_from('>H', driver, CONFIG_FIELD)[0]
+        stage2_blocks = struct.unpack_from('>H', driver, config + 16)[0]
+        driver = driver[:(stage1_blocks(driver) + stage2_blocks) * BLOCK]
+    if len(driver) & 1:
+        driver.append(0)
+    if len(driver) > DRIVER_BLOCKS * BLOCK:
+        sys.exit('driver too big: %d bytes' % len(driver))
+    if driver[4:8] != b'BPKR':
+        sys.exit('%s is not a MacBootPicker driver' % path)
+    version = struct.unpack_from('>H', driver, 12)[0]
+    if version != HEADER_VERSION:
+        sys.exit('driver header version %d, expected %d' % (version, HEADER_VERSION))
+    stage1 = stage1_size(driver)
+    if stage1 == 0 or stage1 & 1 or driver[stage1_blocks(driver) * BLOCK:][:4] != b'BPK2':
+        sys.exit('no stage 2 after stage 1 (%d bytes)' % stage1)
+    return driver
+
+
+def add_options(p):
+    """The options that configure() needs."""
     p.add_argument('--always-show', action='store_true', help='show the menu without holding a key')
     p.add_argument('--auto', metavar='ID:PART',
                    help='tests: choose HFS partition PART (from 0) of SCSI ID, no menu; or'
@@ -111,28 +139,27 @@ def main():
     p.add_argument('--mode', choices=list(MODES),
                    help='how to show the menu, among the modes in this build (default: the first'
                    ' one of this list)')
-    p.add_argument('--log', action='store_true', help='write a boot log from block %d on' % LOG_START)
+    p.add_argument('--log', action='store_true', help='write a boot log on the disk')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument('driver', help='Picker.bin')
+    p.add_argument('image', help='disk image to write')
+    p.add_argument('--size-mb', type=int, default=2)
+    add_options(p)
     args = p.parse_args()
 
-    driver = bytearray(open(args.driver, 'rb').read())
-    if len(driver) & 1:
-        driver.append(0)
-    if len(driver) > DRIVER_BLOCKS * BLOCK:
-        sys.exit('driver too big: %d bytes' % len(driver))
-    version, stage1 = struct.unpack_from('>HI', driver, 12)
-    if version != HEADER_VERSION:
-        sys.exit('driver header version %d, expected %d' % (version, HEADER_VERSION))
-    stage1_blocks = (stage1 + BLOCK - 1) // BLOCK
-    if stage1 == 0 or stage1 & 1 or driver[stage1_blocks * BLOCK:][:4] != b'BPK2':
-        sys.exit('no stage 2 after stage 1 (%d bytes)' % stage1)
-    configure(driver, stage1_blocks, args)
+    driver = load_driver(args.driver)
+    stage1 = stage1_size(driver)
+    configure(driver, args, DRIVER_START + stage1_blocks(driver), LOG_START if args.log else 0)
 
     blocks = args.size_mb * 1024 * 1024 // BLOCK
     img = bytearray(blocks * BLOCK)
 
     # driver descriptor map
     struct.pack_into('>2sHIHHIH', img, 0, b'ER', BLOCK, blocks, 1, 1, 0, 1)
-    struct.pack_into('>IHH', img, 18, DRIVER_START, stage1_blocks, 1)
+    struct.pack_into('>IHH', img, 18, DRIVER_START, stage1_blocks(driver), 1)
 
     entries = [
         (MAP_START, MAP_BLOCKS, b'Apple', b'Apple_partition_map', 0x37, None),

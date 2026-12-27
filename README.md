@@ -46,6 +46,52 @@ wait some 20 seconds more at each boot.
 
 **Note:** The "?" disk can show briefly before the menu, always on the Mac Plus.
 
+## Installing on an existing disk
+
+The picker can also be installed on a disk that already has its own driver and
+volumes, instead of using a dedicated disk. It will be set up as the primary driver
+for the disk and will chain load that disk's real driver.
+
+A Python 3 based install tool is provided to operate on disk images:
+
+    python3 tools/install.py install disk.img new.img --driver picker.img
+
+This writes a new image and leaves `disk.img` alone. Use `--in-place` to change the
+source image itself.
+
+| Command | |
+|---|---|
+| `show` | lists the drivers and partitions of an image |
+| `install` | adds the picker |
+| `update` | replaces it by another version, and keeps its options |
+| `remove` | removes it |
+
+| Option | |
+|---|---|
+| `--driver FILE` | the picker to install: `picker.img` or `Picker.bin` (default: `build/Picker.bin`) |
+| `--in-place` | changes the image itself, instead of writing a new one |
+| `--grow` | enlarges the image by 1MB, even if there is room for the picker |
+| `--move` | makes room by moving the HFS and Unix partitions by 1MB, even if there is room (not with `--in-place`) |
+
+`install` and `update` also take the options of `mkpicker.py`, see [Modes](#modes).
+
+To find "room" for the picker, the installer uses a number of strategies, and if
+they all fail, it offers to enlarge the image by 1MB, trying to move HFS or Unix
+partitions up to "make room" if necessary.
+
+The basic strategies are:
+- Take the end of a free partition (`Apple_Free`). The ROM can only load drivers below
+1GB, so this only works if the disk has one below that limit.
+- Shrink the partition map itself. It's usually 63 blocks and only a handful tend
+to be used. The full picker needs about 37 at the time of this writing.
+- If that still doesn't fit, try to put Stage 1 first in one "chunk" and Stage 2
+in another one.
+
+**Note:** Updating the disk's driver using Apple or 3rd party tools, or formatting
+the disk, can (and probably will) remove the picker.
+
+The picker on CD images is not supported yet.
+
 ## Building
 
 You will need [Retro68](https://github.com/autc04/Retro68) and Python 3.
@@ -102,7 +148,7 @@ Once the binaries are built, `tools/mkpicker.py` can be used to customize the im
 
 | Option | |
 |---|---|
-| `--log` | writes a log back to blocks 128-131 of the picker disk |
+| `--log` | writes a log back to blocks 128-131 of the picker disk (with `install.py`: right after the picker) |
 | `--always-show` | shows the menu without holding a key |
 | `--mode read-hook`, `--mode fake-drive`, `--mode immediate` | chooses the mode if several are built (default: the first one built, in this order) |
 | `--auto ID:PART` | tests: chooses HFS partition PART (from 0) of SCSI ID, no menu |
@@ -111,7 +157,9 @@ Once the binaries are built, `tools/mkpicker.py` can be used to customize the im
 | `--set-pram` | tests: `--auto` also makes its choice the default startup volume, as Space does |
 | `--no-driveq`, `--no-bootmask` | tests: without one of the internal selection mechanisms (`--no-driveq`: ImmediateMode only) |
 
-To read the log of a disk image:
+`tools/install.py` takes the same options, and uses `build/Picker.bin` by default.
+
+To read the log of a picker disk image:
 
     dd if=picker.img bs=512 skip=128 count=4 status=none | tr -d '\0' | tr '\r' '\n'
 
@@ -123,11 +171,10 @@ To read the log of a disk image:
 
 * Test test test ...
 * ATA support (ATA drives are detected by the picker already, but it needs to be loaded from a SCSI one).
-* Chain load a real driver so this can be installed on a disk with other things rather than dedicating a whole SCSI ID to it
 * Ability to chain load a CD-ROM driver -> enable CD booting on machines where the ROM can't
 * Control BlueSCSI CD changer to select boot CD
 * Other BlueSCSI specific goodies ?
-* Add an installer to "patch" in an existing disk (if there's room)
+* Add an installer that runs on the Mac, for real disks
 * Dig into HFS and select blessed system folder ?
 * ....
 
@@ -138,10 +185,11 @@ but the submitter takes full ownership of the code and/or its defects and needs 
 full understanding of what is contributed.
 
 I used AI myself in developing MacBootPicker. A bulk of the mechanisms originate in code
-I wrote almost 30 years ago, but bringing things up in Retro68, testing accross models
+I wrote almost 30 years ago, but bringing things up in Retro68, testing across models
 in emulators, and various experiments that led to the current implementation were AI driven,
 the code in its current form is a mix of code I wrote, code Claude wrote, and code Claude
 wrote but I had it heavily reworked until it's pretty much what I would have written.
+Most of the Python installer is Claude's work.
 
 ## License
 
