@@ -215,10 +215,18 @@ class Disk:
 
     def spare_entries(self):
         """How many entries we can add to the map"""
+        used = 1 + len(self.entries)
+        # very old disks have a driver right after the map, without an entry
+        starts = [d[0] for d in self.drivers if d[0]]
         e = self.map_entry()
         if e:
-            return e.size - len(self.entries)
-        return min(e.start for e in self.entries if e.size) - 1 - len(self.entries)
+            return min([e.end] + starts) - used
+        end = min([e.start for e in self.entries if e.size] + starts)
+        free = 0
+        # the blocks of entries that we removed are free too
+        while used + free < end and (used + free <= self.old_count or not any(self.read(used + free))):
+            free += 1
+        return free
 
     def entry_at(self, start):
         for e in self.entries:
@@ -411,9 +419,11 @@ def install(disk, driver, args):
         raise Error('this disk has no Mac SCSI driver, so no Mac can start up from it')
     old = disk.drivers[index]
     old_entry = disk.entry_at(old[0])
-    if not old_entry or not old_entry.type.startswith('Apple_Driver'):
-        raise Error('the driver at block %d has no entry in the partition map' % old[0])
-    if old_entry.get(96) > old[1] * BLOCK:
+    # HD SC Setup didn't always give the driver an entry. The ROM loads it anyway
+    old_type = old_entry.type if old_entry else 'Apple_Driver'
+    if not old_type.startswith('Apple_Driver'):
+        raise Error('the driver at block %d is in a partition of type %s' % (old[0], old_type))
+    if old_entry and old_entry.get(96) > old[1] * BLOCK:
         raise Error('the driver at block %d is larger than its entry in block 0' % old[0])
 
     stage1 = mkpicker.stage1_blocks(driver)
@@ -432,7 +442,7 @@ def install(disk, driver, args):
 
     # the ROM picks our entry point from the type, so use the same as the driver
     code = driver[:mkpicker.stage1_size(driver)]
-    e = Entry(mkpicker.map_entry(0, start1, size1, b'Macintosh', old_entry.type.encode('mac_roman'),
+    e = Entry(mkpicker.map_entry(0, start1, size1, b'Macintosh', old_type.encode('mac_roman'),
                                  STATUS_DRIVER, (len(code), mkpicker.checksum(code))))
     e.data[PAD:PAD + 4] = SIGNATURE
     disk.entries.append(e)
