@@ -83,7 +83,7 @@ The basic strategies are:
 - Take the end of a free partition (`Apple_Free`). The ROM can only load drivers below
 1GB, so this only works if the disk has one below that limit.
 - Shrink the partition map itself. It's usually 63 blocks and only a handful tend
-to be used. The full picker needs about 37 at the time of this writing.
+to be used. The full picker needs about 31 at the time of this writing.
 - If that still doesn't fit, try to put Stage 1 first in one "chunk" and Stage 2
 in another one.
 

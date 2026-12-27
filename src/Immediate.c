@@ -38,7 +38,7 @@ ProcPtr			gOldAddDrive;		/* Original _AddDrive, for Glue.S */
 static short	gTargetRefNum;		/* refNum of the driver that adds the target */
 static short	gTargetIndex;		/* Number of drives its driver adds before the target */
 static short	gTargetSkip;		/* How many of these have the same size */
-static long		gTargetSize;		/* The target's size in blocks */
+static unsigned long	gTargetSize;	/* The target's size in blocks */
 static short	gDrivesSeen;		/* Number of drives its driver added so far */
 static Boolean	gSteered;			/* The target showed up in the queue */
 static unsigned short	gMaskLater;	/* BootMask bits to clear once the target shows up */
@@ -64,7 +64,8 @@ static Boolean HasMacDriver(short id, unsigned char *ddm)
  * Read the volume header and the boot blocks of a partition, and add it to
  * the list.
  */
-static void AddVolume(short id, short partIndex, long start, long size, Boolean isStartup, char *product)
+static void AddVolume(short id, short partIndex, unsigned long start, unsigned long size,
+		Boolean isStartup, char *product)
 {
 	unsigned char	*b;
 	BootVolume		*v;
@@ -108,13 +109,12 @@ static void AddVolume(short id, short partIndex, long start, long size, Boolean 
 /*
  * Add the HFS partitions of a SCSI disk to the list.
  */
-static void ScanDisk(short id)
+static void ScanDisk(unsigned short id)
 {
 	unsigned char	*b;
 	char			product[16];
-	long			mapBlocks, block;
+	unsigned long	mapBlocks, block, start, size;
 	short			partIndex;
-	long			start, size;
 	OSErr			err;
 
 	b = (unsigned char *)gPicker.blockBuf;
@@ -188,7 +188,7 @@ static void ScanDisk(short id)
  */
 static void ScanBus(void)
 {
-	short	id;
+	unsigned short	id;
 
 	gPicker.volumeCount = 0;
 	for (id = 0; id < 7; id++)

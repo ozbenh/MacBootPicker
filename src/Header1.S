@@ -41,7 +41,7 @@ Start:
 	bra.w	PrimaryEntry			/* +0 */
 	.ascii	"BPKR"					/* +4 */
 	bra.w	SecondaryEntry			/* +8 */
-	.short	4						/* +12: header version */
+	.short	5						/* +12: header version */
 	.long	End - Start				/* +14: what the ROM must load */
 
 /* +18: Offsets, for mkpicker.py, ShrinkStage1 and stage 2 */

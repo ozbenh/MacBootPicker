@@ -312,7 +312,7 @@ static Boolean IsRowVisible(MenuState *m, short i)
 	return i >= m->top && i < m->top + m->rows;
 }
 
-static void DrawRow(MenuState *m, short i)
+static void DrawRow(MenuState *m, unsigned short i)
 {
 	BootVolume	*v;
 	Rect		r, dot;

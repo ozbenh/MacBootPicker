@@ -10,7 +10,7 @@
 
 #include "Picker.h"
 
-Boolean EqualBytes(const void *a, const void *b, long count)
+Boolean EqualBytes(const void *a, const void *b, unsigned long count)
 {
 	const char	*ca, *cb;
 

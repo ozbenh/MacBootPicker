@@ -93,15 +93,17 @@ typedef struct PickerConfig
 	char		autoID;			/* SCSI ID to choose from (kCfgAutoChoose) */
 	short		autoIndex;		/* HFS partition to choose on that disk (from 0),
 								 * or drive number if autoID is kAutoDrive */
-	long		logBlock;		/* Where to write the log on our own disk (0 for no log) */
-	long		stage2Start;	/* First block of stage 2 on our own disk */
+	unsigned long	logBlock;	/* Where to write the log on our own disk (0 for no log) */
+	unsigned long	stage2Start;	/* First block of stage 2 on our own disk */
 	short		stage2Blocks;	/* Size of stage 2 in blocks */
 	char		builtModes;		/* Modes in this build (kBuildModes), for mkpicker.py */
 	char		mode;			/* Mode to use (kReadHookMode...) */
+	unsigned long	stage2Size;	/* Size of stage 2 in memory, with its zeroed globals */
 
 } PickerConfig;
 
 _Static_assert(__builtin_offsetof(PickerConfig, builtModes) == 18, "BUILT_MODES in mkpicker.py");
+_Static_assert(__builtin_offsetof(PickerConfig, stage2Size) == 20, "STAGE2_SIZE in mkpicker.py");
 
 enum
 {
@@ -136,11 +138,11 @@ typedef struct BootVolume
 	short		partIndex;		/* Index among the HFS partitions of the disk (from 0) */
 	signed char	labelID;		/* Real SCSI ID to show in the menu, or -1 if we don't know it */
 	unsigned char	labelBus;	/* Its bus, to show if the Mac has several */
-	long		partSize;		/* Size in blocks */
+	unsigned long	partSize;	/* Size in blocks */
 	char		kind;			/* Type of volume (kVol...) */
 	Boolean		hasBootBlocks;	/* Block 0 starts with the boot block signature */
 	Boolean		enabled;		/* Seems potentially bootable (has bootblocks, is HFS, etc...) */
-	char		icon;			/* Icon to use (kIcon... see artwork.h) */
+	unsigned char	icon;		/* Icon to use (kIcon... see artwork.h) */
 	Str27		name;			/* Volume name */
 	char		product[16];	/* Product name that the disk reports (INQUIRY) */
 
@@ -316,12 +318,13 @@ _Static_assert(__builtin_offsetof(Stage1Header, config) == 18, "CONFIG_FIELD in 
 typedef struct Stage2Header
 {
 	OSType		signature;			/* kStage2Sig, to check what we load */
+	long		size;				/* Size of stage 2 in memory, for mkpicker.py */
 	long		startPicker;		/* Offset of StartPicker */
 	long		startDeferredMenu;		/* Offset of StartDeferredMenu, or 0 with only ImmediateMode */
 
 } Stage2Header;
 
-_Static_assert(sizeof(Stage2Header) == 12, "Stage2Header layout");
+_Static_assert(sizeof(Stage2Header) == 16, "Stage2Header layout");
 
 extern Stage1Header		*gStage1;		/* The resident stage 1, for stage 2 */
 
@@ -386,12 +389,12 @@ void			StartDeferredMenu(PickerShared *shared);
 
 /* *** Common.c, in both stages */
 
-void			ClearBytes(void *p, long count);
-void			MakeCDB(char *cdb, long block, Boolean write);
+void			ClearBytes(void *p, unsigned short count);
+void			MakeCDB(char *cdb, unsigned long block, Boolean write);
 
 /* *** Stage 1: Loader.c. Stage 2 can't use these */
 
-OSErr			DiskTransfer(long block, short count, Ptr buffer, Boolean write);
+OSErr			DiskTransfer(unsigned long block, short count, Ptr buffer, Boolean write);
 
 /* *** Stage 1: Stub.c, StubGlue.S. Used by ReadHookMode and FakeDriveMode */
 
@@ -475,12 +478,12 @@ void			LogDec(unsigned short value);
 void			LogFlush(void);
 
 /* Used by ImmediateMode */
-void			LogText(const char *p, short length);
+void			LogText(const char *p, unsigned short length);
 
 /* *** Util.c */
 
 void			MoveDrive(DrvQElPtr drive, DrvQElPtr prev);
-Boolean			EqualBytes(const void *a, const void *b, long count);
+Boolean			EqualBytes(const void *a, const void *b, unsigned long count);
 unsigned short	Get16(const unsigned char *p);
 
 /* Used by FakeDriveMode */

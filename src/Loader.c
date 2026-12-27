@@ -112,11 +112,11 @@ static Boolean WantMenu(Boolean waitKeyboard)
  * Make room for "wanted" bytes in the system heap, if the stack leaves enough
  * space.
  */
-static void GrowSysHeap(long wanted, long stack)
+static void GrowSysHeap(unsigned long wanted, unsigned long stack)
 {
-	THz		zone, saveZone;
-	Ptr		newLim;
-	long	grow;
+	THz				zone, saveZone;
+	Ptr				newLim;
+	unsigned long	grow;
 
 	zone = (THz)LMLong(kLMSysZone);
 	if (zone->zcbFree >= wanted)
@@ -151,7 +151,7 @@ static void GrowSysHeap(long wanted, long stack)
 /*
  * Read or write a block with the original SCSI Manager.
  */
-static OSErr TransferBlockOld(long block, Ptr buffer, Boolean write)
+static OSErr TransferBlockOld(unsigned long block, Ptr buffer, Boolean write)
 {
 	SCSIInstr	tib[2];
 	char		cdb[10];
@@ -192,7 +192,7 @@ static OSErr TransferBlockOld(long block, Ptr buffer, Boolean write)
 /*
  * Read or write a block with SCSI Manager 4.3.
  */
-static OSErr TransferBlock43(PBBuffer *pb, short pbSize, long block, Ptr buffer, Boolean write)
+static OSErr TransferBlock43(PBBuffer *pb, short pbSize, unsigned long block, Ptr buffer, Boolean write)
 {
 	char	cdb[10];
 	short	tries;
@@ -227,7 +227,7 @@ static OSErr TransferBlock43(PBBuffer *pb, short pbSize, long block, Ptr buffer,
 /*
  * Read or write "count" blocks of our own disk.
  */
-OSErr DiskTransfer(long block, short count, Ptr buffer, Boolean write)
+OSErr DiskTransfer(unsigned long block, short count, Ptr buffer, Boolean write)
 {
 	PBBuffer	pb;
 	short		pbSize, i;
@@ -269,23 +269,25 @@ OSErr DiskTransfer(long block, short count, Ptr buffer, Boolean write)
  */
 static bool LoadStage2(long entry, long regD5)
 {
-	long			size, keep;
+	unsigned long	size;
+	short			keep;
 	Ptr				stage2;
 	PickerShared	*shared;
 	Stage2Header	*header;
 	StartProc		start;
 
 	/* If the system heap is too small, grow it before loading stage 2 */
-	size = (long)gConfig.stage2Blocks << 9;
+	size = gConfig.stage2Size;
 	GrowSysHeap(size + sizeof(PickerShared) + kSysHeapFree, (long)&size);
 
-	/* Allocate the shared block and the space for stage 2 */
-	shared = (PickerShared *)NewPtrSys(sizeof(PickerShared));
-	stage2 = NewPtrSys(size);
+	/* Allocate the shared block and the space for stage 2. Clear them, as the
+	 * disk doesn't contain the zeroed globals at the end of stage 2
+	 */
+	shared = (PickerShared *)NewPtrSysClear(sizeof(PickerShared));
+	stage2 = NewPtrSysClear(size);
 	keep = 0;
 	if (shared != NULL && stage2 != NULL)
 	{
-		ClearBytes(shared, sizeof(PickerShared));
 #if kHasDeferredMenu
 		shared->signature = kSharedSig;
 		shared->version = kPickerVersion;
@@ -319,7 +321,7 @@ static bool LoadStage2(long entry, long regD5)
  * Compute the checksum of a driver, as the ROM does (Technote 1189, "Driver
  * Checksums").
  */
-static unsigned short DriverChecksum(Ptr driver, long size)
+static unsigned short DriverChecksum(Ptr driver, unsigned long size)
 {
 	unsigned short	sum;
 
@@ -343,10 +345,10 @@ static Ptr LoadNextDriver(void)
 		Block0		block0;
 		Partition	part;
 	}		b;
-	DDMap	*next;
-	Ptr		driver;
-	long	start, blocks, block, count;
-	Boolean	check;
+	DDMap			*next;
+	Ptr				driver;
+	unsigned long	start, blocks, block, count;
+	Boolean			check;
 
 	/* Give up on CDs: they have larger blocks, which DiskTransfer doesn't
 	 * support

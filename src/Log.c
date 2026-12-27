@@ -27,7 +27,7 @@ void LogStr(const char *s)
 
 #if kBuildImmediateMode
 
-void LogText(const char *p, short length)
+void LogText(const char *p, unsigned short length)
 {
 	while (length-- > 0)
 		LogChar(*p++);
@@ -37,7 +37,7 @@ void LogText(const char *p, short length)
 
 void LogPStr(ConstStr255Param s)
 {
-	short	i;
+	unsigned short	i;
 
 	for (i = 1; i <= s[0]; i++)
 		LogChar(s[i]);

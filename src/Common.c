@@ -11,7 +11,7 @@
 #include "Picker.h"
 #include "SCSI.h"
 
-void ClearBytes(void *p, long count)
+void ClearBytes(void *p, unsigned short count)
 {
 	char	*c;
 
@@ -25,7 +25,7 @@ void ClearBytes(void *p, long count)
  * block number fits, as disks from the Mac Plus days may not support the
  * 10-byte one.
  */
-void MakeCDB(char *cdb, long block, Boolean write)
+void MakeCDB(char *cdb, unsigned long block, Boolean write)
 {
 	ClearBytes(cdb, 10);
 	if (block < 0x200000)

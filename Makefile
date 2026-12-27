@@ -34,7 +34,7 @@ DEFINES = -DkBuildReadHookMode=$(READ_HOOK_MODE) -DkBuildFakeDriveMode=$(FAKE_DR
 	-DkBuildImmediateMode=$(IMMEDIATE_MODE) \
 	-DkVersionMajor=$(VERSION_MAJOR) -DkVersionMinor=$(VERSION_MINOR)
 
-CFLAGS = -pipe -Os -m68000 -mpcrel -ffreestanding -fno-builtin -ffixed-a5 \
+CFLAGS = -pipe -Os -m68000 -mpcrel -ffreestanding -fno-builtin -ffixed-a5 -fno-inline-functions-called-once \
 	-fno-exceptions -fno-asynchronous-unwind-tables -Wall -Wno-multichar -Wno-pointer-sign -fno-strict-aliasing \
 	--param=min-pagesize=0 $(DEFINES) $(EXTRA_CFLAGS)
 ASFLAGS = -m68000 $(DEFINES) -I$(B)/generated
@@ -105,13 +105,17 @@ $(B)/%.o: src/%.S src/Picker.h $(B)/generated/offsets.h $(B)/flags | $(B)
 $(B)/Stage1.bin: $(addprefix $(B)/,$(STAGE1_OBJS))
 $(B)/Stage2.bin: $(addprefix $(B)/,$(STAGE2_OBJS))
 
+# The binary of stage 1 contains its zeroed globals, as the ROM doesn't clear them. Stage 1 clears
+# those of stage 2, so we don't store them.
+$(B)/Stage1.bin: BINFLAGS = --set-section-flags .bss=alloc,load,contents
+
 # Trick: We link twice, at two different addresess, and compare the result. Any difference means
 # we have relocs which we shouldn't.
 $(B)/Stage1.bin $(B)/Stage2.bin: $(B)/%.bin: src/Picker.ld
 	$(LD) --no-warn-rwx-segments -T src/Picker.ld --defsym BASE=0 -Map $(B)/$*.map -o $(B)/$*.elf $(filter %.o,$^)
 	$(LD) --no-warn-rwx-segments -T src/Picker.ld --defsym BASE=0x10000 -o $(B)/$*-10000.elf $(filter %.o,$^)
-	$(OBJCOPY) -O binary $(B)/$*.elf $@
-	$(OBJCOPY) -O binary $(B)/$*-10000.elf $(B)/$*-10000.bin
+	$(OBJCOPY) -O binary $(BINFLAGS) $(B)/$*.elf $@
+	$(OBJCOPY) -O binary $(BINFLAGS) $(B)/$*-10000.elf $(B)/$*-10000.bin
 	cmp $@ $(B)/$*-10000.bin
 	@echo "$*.bin: $$(stat -c %s $@) bytes"
 

@@ -112,10 +112,10 @@ static OSErr GetStartupStatus(DrvQElPtr drive, Boolean *isStartup)
  */
 void FindDefault(void)
 {
-	StartupRec	current, rec;
-	short		i;
-	Boolean		isStartup;
-	BootVolume	*v;
+	StartupRec		current, rec;
+	unsigned short	i;
+	Boolean			isStartup;
+	BootVolume		*v;
 
 	gPicker.defaultIndex = -1;
 	gPicker.canSetDefault = GetOSTrapAddress(_GetDefaultStartup)

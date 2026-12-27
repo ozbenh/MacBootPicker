@@ -38,7 +38,7 @@ static PickerShared *FindPicker(void)
 	DCtlPtr			dce;
 	unsigned char	*name;
 	PickerShared	*s;
-	short			i;
+	unsigned short	i;
 
 	table = (DCtlHandle *)LMLong(kLMUTableBase);
 	for (i = 0; i < LMWord(kLMUnitNtryCnt); i++)
@@ -153,7 +153,7 @@ void LogDrive(const char *what, DrvQElPtr drive)
  */
 static long TakeOver(PickerShared *other)
 {
-	long	keep;
+	short	keep;
 
 	keep = 0;
 	LogStr("Hooks already armed, version ");

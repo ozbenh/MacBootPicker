@@ -27,7 +27,7 @@ DRIVER_START, DRIVER_BLOCKS = 64, 64
 LOG_START, LOG_BLOCKS = 128, 8      # the picker writes the first kLogBlocks (Picker.h)
 HFS_START = 136
 
-HEADER_VERSION = 4          # Stage1Header in Picker.h
+HEADER_VERSION = 5          # Stage1Header in Picker.h
 CONFIG_FIELD = 18           # offset of the offset of PickerConfig
 CFG_ALWAYS_SHOW = 0x01
 CFG_AUTO_CHOOSE = 0x02
@@ -36,6 +36,7 @@ CFG_NO_DRIVEQ = 0x08
 CFG_NO_BOOTMASK = 0x10
 MODES = {'read-hook': 1, 'fake-drive': 2, 'immediate': 4}   # kReadHookMode...
 BUILT_MODES = 18            # offset in PickerConfig, followed by the mode to use
+STAGE2_SIZE = 20            # offset in PickerConfig of the size of stage 2 in memory
 AUTO_DRIVE = 0xFE           # --auto drive:N: drive N of the queue, any driver
 
 
@@ -93,6 +94,9 @@ def configure(driver, args, stage2_start, log_block):
     stage2_blocks = (len(driver) + BLOCK - 1) // BLOCK - stage1_blocks(driver)
     struct.pack_into('>BBhIIH', driver, config + 4, flags, auto_id, auto_index,
                      log_block, stage2_start, stage2_blocks)
+    # stage 1 reads whole blocks, and the globals after them aren't on the disk
+    size = struct.unpack_from('>I', driver, stage1_blocks(driver) * BLOCK + 4)[0]
+    struct.pack_into('>I', driver, config + STAGE2_SIZE, max(size, stage2_blocks * BLOCK))
 
 
 def stage1_size(driver):

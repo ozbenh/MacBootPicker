@@ -23,6 +23,11 @@ SECTIONS
 		*(.text .text.*)
 		*(.rodata .rodata.*)
 		*(.data .data.*)
+		. = ALIGN(2);
+	}
+	/* The Makefile leaves this out of the binary of stage 2 */
+	.bss :
+	{
 		*(.bss .bss.*)
 		*(COMMON)
 		. = ALIGN(2);

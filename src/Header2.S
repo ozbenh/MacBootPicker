@@ -15,6 +15,7 @@
 	.globl	Start
 Start:
 	.ascii	"BPK2"					/* kStage2Sig */
+	.long	End - Start				/* Size in memory, for mkpicker.py */
 	.long	StartPicker - Start
 #if kHasDeferredMenu
 	.long	StartDeferredMenu - Start

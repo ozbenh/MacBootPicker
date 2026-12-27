@@ -227,12 +227,12 @@ void			InitSCSI(short bus);
 Boolean			SCSIUses43(void);
 Boolean			SCSIHasManyBuses(void);
 OSErr			SCSIInquiry(short bus, short id, Ptr buffer, short count);
-OSErr			SCSIWriteBlock(short id, long block, Ptr buffer);
+OSErr			SCSIWriteBlock(short id, unsigned long block, Ptr buffer);
 
 /* Used by ReadHookMode and FakeDriveMode */
 Boolean			SCSIFindDevice(short refNum, DeviceIdent *device);
 
 /* Used by ImmediateMode */
-OSErr			SCSIReadBlock(short id, long block, Ptr buffer);
+OSErr			SCSIReadBlock(short id, unsigned long block, Ptr buffer);
 
 #endif

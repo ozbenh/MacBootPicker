@@ -78,7 +78,7 @@ Boolean SCSIHasManyBuses(void)
 	return gLastBus != 0;
 }
 
-static OSErr SendCommand43(short bus, short id, Ptr cdb, short cdbLength, Ptr data, long length, Boolean write)
+static OSErr SendCommand43(short bus, short id, Ptr cdb, short cdbLength, Ptr data, unsigned long length, Boolean write)
 {
 	SCSIExecIOPB	*pb;
 	OSErr			err;
@@ -112,7 +112,7 @@ static OSErr SendCommand43(short bus, short id, Ptr cdb, short cdbLength, Ptr da
 	return err;
 }
 
-static OSErr SendCommandOld(short id, Ptr cdb, short cdbLength, Ptr data, long length, Boolean write)
+static OSErr SendCommandOld(short id, Ptr cdb, short cdbLength, Ptr data, unsigned long length, Boolean write)
 {
 	SCSIInstr	tib[2];
 	short		stat, message;
@@ -149,7 +149,7 @@ static OSErr SendCommandOld(short id, Ptr cdb, short cdbLength, Ptr data, long l
 	return err;
 }
 
-static OSErr SendCommand(short bus, short id, Ptr cdb, short cdbLength, Ptr data, long length, Boolean write)
+static OSErr SendCommand(short bus, short id, Ptr cdb, short cdbLength, Ptr data, unsigned long length, Boolean write)
 {
 	if (gUse43)
 		return SendCommand43(bus, id, cdb, cdbLength, data, length, write);
@@ -225,7 +225,7 @@ OSErr SCSIInquiry(short bus, short id, Ptr buffer, short count)
 	return SendCommand(bus, id, cdb, 6, buffer, count, false);
 }
 
-static OSErr TransferBlock(short id, long block, Ptr buffer, Boolean write)
+static OSErr TransferBlock(short id, unsigned long block, Ptr buffer, Boolean write)
 {
 	char	cdb[10];
 	OSErr	err;
@@ -244,14 +244,14 @@ static OSErr TransferBlock(short id, long block, Ptr buffer, Boolean write)
 
 #if kBuildImmediateMode
 
-OSErr SCSIReadBlock(short id, long block, Ptr buffer)
+OSErr SCSIReadBlock(short id, unsigned long block, Ptr buffer)
 {
 	return TransferBlock(id, block, buffer, false);
 }
 
 #endif
 
-OSErr SCSIWriteBlock(short id, long block, Ptr buffer)
+OSErr SCSIWriteBlock(short id, unsigned long block, Ptr buffer)
 {
 	return TransferBlock(id, block, buffer, true);
 }

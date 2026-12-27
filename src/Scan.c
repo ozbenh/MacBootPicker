@@ -85,7 +85,7 @@ static Boolean ShouldWatchDrive(DrvQElPtr drive)
  * Read a 512-byte block via the drive's driver. A 1024-byte read would look
  * like the ROM's boot read to a _Read hook.
  */
-static OSErr ReadDrive(DrvQElPtr drive, long block, Ptr buffer)
+static OSErr ReadDrive(DrvQElPtr drive, unsigned long block, Ptr buffer)
 {
 	IOParam		pb;
 
@@ -144,8 +144,7 @@ static Boolean AddDriveVolume(DrvQElPtr drive)
 {
 	unsigned char	*b;
 	BootVolume		*v;
-	short			i;
-	unsigned short	sig;
+	unsigned short	i, sig;
 	signed char		inPlace;
 	DeviceIdent		device;
 	OSErr			err;
@@ -293,7 +292,7 @@ Boolean CheckDrivesChanged(void)
 {
 	DrvQElPtr		drive;
 	WatchedDrive	*w;
-	short			n;
+	unsigned short	n;
 	signed char		inPlace;
 	unsigned long	start;
 	OSErr			err;
