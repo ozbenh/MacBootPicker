@@ -60,6 +60,14 @@
 /* Generated from Offsets.c */
 #include "offsets.h"
 
+/* Traps. The Retro68 headers only have them for C */
+	.macro	_DisposePtr
+	.short	0xA01F
+	.endm
+	.macro	_SetPtrSize
+	.short	0xA020
+	.endm
+
 #else
 
 #include <Types.h>
@@ -357,7 +365,8 @@ extern PickerGlobals	gPicker;
 
 /*
  * *** Entry points: Header1.S calls RunStageOne (Loader.c), which loads
- * stage 2 and calls StartPicker. A hook (Stub.c) calls StartDeferredMenu.
+ * stage 2 and calls StartPicker, then loads the disk's own driver. A hook
+ * (Stub.c) calls StartDeferredMenu.
  */
 
 /*
@@ -371,7 +380,7 @@ enum
 };
 
 void			Start(void);
-long			RunStageOne(long entry, long regD5, Ptr partEntry, long sbData);
+Ptr				RunStageOne(long entry, long regD5);
 long			StartPicker(long entry, long regD5, OwnDisk *disk, Stage1Header *stage1, PickerShared *shared);
 void			StartDeferredMenu(PickerShared *shared);
 
@@ -556,6 +565,7 @@ static inline void SetSR(unsigned short sr)
 #define kLMDoubleTime	0x2F0
 #define kLMDrvQHdr		0x308
 #define kLMJIODone		0x8FC
+#define kLMCurApName	0x910		/* Name of the application, starts with $FF until the Mac has booted */
 #define kLMBootMask		0xB0E
 #define kLMHiHeapMark	0xBAE		/* StackSpace counts from here */
 

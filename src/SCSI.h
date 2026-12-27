@@ -14,6 +14,65 @@
 
 #include <Types.h>
 
+/* *** Block 0 and partition map of a disk (Inside Macintosh: Devices) */
+
+/* A driver in block 0 */
+typedef struct DDMap
+{
+	long			ddBlock;		/* First block of the driver */
+	unsigned short	ddSize;			/* Its size in blocks */
+	short			ddType;			/* System type (kDriverType...) */
+
+} DDMap;
+
+typedef struct Block0
+{
+	short			sbSig;			/* kDDMSig */
+	short			sbBlkSize;		/* Block size of the disk */
+	long			sbBlkCount;		/* Number of blocks on the disk */
+	short			sbDevType;
+	short			sbDevId;
+	long			sbData;
+	short			sbDrvrCount;	/* Number of entries in ddMap */
+	DDMap			ddMap[61];
+	short			ddPad[3];
+
+} Block0;
+
+_Static_assert(sizeof(Block0) == 512, "Block0 layout");
+
+/* An entry of the partition map */
+typedef struct Partition
+{
+	short			pmSig;			/* kPMSig */
+	short			pmSigPad;
+	long			pmMapBlkCnt;	/* Number of entries in the map */
+	long			pmPyPartStart;	/* First block of the partition */
+	long			pmPartBlkCnt;	/* Its size in blocks */
+	char			pmPartName[32];
+	char			pmParType[32];
+	long			pmLgDataStart;
+	long			pmDataCnt;
+	long			pmPartStatus;
+	long			pmLgBootStart;
+	long			pmBootSize;		/* Size of the driver in bytes */
+	long			pmBootAddr;
+	long			pmBootAddr2;
+	long			pmBootEntry;
+	long			pmBootEntry2;
+	long			pmBootCksum;	/* Checksum of the driver */
+	char			pmProcessor[16];
+	short			pmPad[188];
+
+} Partition;
+
+_Static_assert(sizeof(Partition) == 512, "Partition layout");
+
+#define kDDMSig					0x4552		/* 'ER' */
+#define kPMSig					0x504D		/* 'PM' */
+#define kDriverTypeMacSCSI		1			/* The ROM loads the first driver of this type */
+#define kDriverTypeMacSCSIChained	(-1)	/* The driver before it loads this one (Technote 1189) */
+
 /* *** Original SCSI Manager */
 
 typedef struct SCSIInstr
@@ -157,6 +216,10 @@ _Static_assert(sizeof(SCSIDriverPB) == 44, "SCSIDriverPB layout");
 /* _SCSIAtomic, selector 1 = SCSIAction */
 #pragma parameter __D0 SCSIAction(__A0)
 pascal OSErr	SCSIAction(void *parameterBlock) = { 0x7001, 0xA089 };
+
+/* *** Common.c, in both stages */
+
+DDMap			*FindNextDriver(Block0 *block);
 
 /* *** SCSI.c */
 

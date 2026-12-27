@@ -23,7 +23,11 @@
 *	Stage 2 finds the hooks' stubs through this header. Keep it in sync with
 *	Stage1Header in Picker.h.
 *
-*	We install no driver and return 0 in d0.
+*	We install no driver ourselves. If the disk has another driver after ours,
+*	Loader.c loads it, we call it as the ROM would and return its d0. The ROMs
+*	of the SE and later, until SCSI Manager 4.3, free a driver that returns 4
+*	bytes further than its normal return address. We handle that ourselves, as
+*	the ROM would free us instead.
 *
 *******************************************************************************/
 
@@ -80,18 +84,49 @@ SecondaryEntry:
 	moveq	#1, %d0
 CommonEntry:
 	movem.l	%d1-%d7/%a0-%a6, -(%sp)
-	move.l	%d7, -(%sp)				/* sbData */
-	move.l	%a0, -(%sp)				/* partition map entry */
 	move.l	%d5, -(%sp)				/* SCSI ID or DeviceIdent */
 	move.l	%d0, -(%sp)				/* entry: 0 primary, 1 secondary */
 	bsr.w	RunStageOne
-	lea		16(%sp), %sp
-	tst.l	%d0						/* Does a hook need all of stage 1? */
-	bne.s	1f
+	addq.l	#8, %sp
+	moveq.l	#0, %d3					/* Result code for the ROM */
+	/* Do we have a chained driver ? */
+	tst.l	%d0
+	beq.s	2f
+
+	/* Call the disk's own driver with the registers that the ROM gave us. If it
+	 * doesn't want to stay in memory, it adds 4 to its return address: it then
+	 * skips the two instructions there, and we free it.
+	 * We first push the address we want the chained driver to return to and the
+	 * driver entry point on the stack so an rts will enter the driver and it will
+	 * return where we told it to (or 4 bytes further).
+	 * Then we restore the bulk of the registers without popping them off the stack
+	 * before rts'ing into the chained driver
+	 */
+	pea		_ChainDrvRetNormal(%pc)
+	move.l	%d0, -(%sp)
+	movem.l	8(%sp), %d1-%d7/%a0-%a6
+	rts
+_ChainDrvRetNormal:
+	move.l	%d0, %d3				/* these two instructions */
+	bra.s	2f						/* must be 4 bytes */
+_ChainDrvRetFail:
+	/* Chained driver failed, retrieve the Ptr's real address and free it */
+	move.l	%d0, %d3				/* d3 has the result code we will return */
+	move.l	gNextDriver(%pc), %a0
+	_DisposePtr
+
+	.if		_ChainDrvRetFail - _ChainDrvRetNormal - 4
+	.error	"_ChainDrvRetFail must be 4 bytes after _ChainDrvRetNormal"
+	.endif
+
+	/* Check if we need to keep all of stage 1 */
+2:	move.b	gKeepStage1(%pc), %d0
+	bne.s	3f
+	/* Nope, shrink it to the minimum that must stay resident */
 	lea		Start(%pc), %a0
 	bsr.s	ShrinkStage1
-1:	movem.l	(%sp)+, %d1-%d7/%a0-%a6
-	moveq	#0, %d0
+3:	move.l	%d3, %d0
+	movem.l	(%sp)+, %d1-%d7/%a0-%a6
 	rts
 
 /* Free all of a stage 1, except its resident part. a0 points to its start. Only
@@ -102,5 +137,5 @@ CommonEntry:
 ShrinkStage1:
 	moveq	#0, %d0
 	move.w	kResidentSizeOffset(%a0), %d0
-	.short	0xA020					/* _SetPtrSize */
+	_SetPtrSize
 	rts

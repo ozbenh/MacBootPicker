@@ -9,6 +9,7 @@
 *******************************************************************************/
 
 #include "Picker.h"
+#include "SCSI.h"
 
 void ClearBytes(void *p, long count)
 {
@@ -44,4 +45,26 @@ void MakeCDB(char *cdb, long block, Boolean write)
 		cdb[5] = block;
 		cdb[8] = 1;
 	}
+}
+
+/*
+ * Find the driver that follows ours in block 0. The ROM loads the first Mac
+ * SCSI driver, so that's us, and the next one has the chained type. Return
+ * NULL if there's none. Used by the primary loader, and by the Immediate mode
+ * scanner to determine if our own disk has a driver.
+ */
+DDMap *FindNextDriver(Block0 *block)
+{
+	DDMap	*map;
+	short	i, wanted;
+
+	wanted = kDriverTypeMacSCSI;
+	for (i = 0, map = block->ddMap; i < block->sbDrvrCount && i < 61; i++, map++)
+		if (map->ddType == wanted)
+		{
+			if (wanted == kDriverTypeMacSCSIChained)
+				return map;
+			wanted = kDriverTypeMacSCSIChained;
+		}
+	return NULL;
 }

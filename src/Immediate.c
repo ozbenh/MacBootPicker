@@ -31,9 +31,6 @@
 #include "SCSI.h"
 #include "artwork.h"
 
-#define kDDMSig				0x4552		/* 'ER' */
-#define kPMSig				0x504D		/* 'PM' */
-#define kDriverTypeMacSCSI	1
 #define kPartitionIsStartup	0x80000000	/* Bit in pmPartStatus (Technote 1189) */
 
 /* Stage 2 stays in memory after SteerTo, so these can live here */

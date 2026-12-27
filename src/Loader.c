@@ -19,6 +19,11 @@
 *	Stage 2 is a separate binary. Each stage starts with a header that tells
 *	the other one where to find what it needs (Stage1Header and Stage2Header).
 *
+*	If block 0 contains another driver after ours, we then load it as the ROM
+*	would (Technote 1189, "Chaining Drivers"), and Header1.S calls it. This
+*	lets us live on a disk that has its own driver. We don't support this on
+*	CDs, or other disks whose blocks aren't 512 bytes: we load no driver then.
+*
 *	Stage 1 has its own SCSI block reads and writes, to load stage 2. They use
 *	SCSI Manager 4.3 when the ROM calls the secondary entry, the original SCSI
 *	Manager otherwise.
@@ -55,8 +60,17 @@ typedef union PBBuffer
 
 OwnDisk			gOwnDisk;
 
+/* Header1.S uses these after RunStageOne */
+Ptr				gNextDriver;		/* The chained driver allocated block (for freeing), or NULL */
+bool			gKeepStage1;		/* The hooks need all of stage 1 kept in memory */
+
 /* mkpicker.py finds this through the header and sets the rest */
 PickerConfig	gConfig = { .magic = 'BPCF', .builtModes = kBuildModes };
+
+/*
+ * Check whether the Mac is still booting.
+ */
+#define IsBooting()		((LMByte(kLMCurApName) & 0x80) != 0)
 
 /*
  * Check a key in the KeyMap low memory global.
@@ -253,26 +267,13 @@ OSErr DiskTransfer(long block, short count, Ptr buffer, Boolean write)
 /*
  * We want the menu, load Stage 2
  */
-static long LoadStage2(long entry, long regD5, Ptr partEntry, long sbData)
+static bool LoadStage2(long entry, long regD5)
 {
 	long			size, keep;
 	Ptr				stage2;
 	PickerShared	*shared;
 	Stage2Header	*header;
 	StartProc		start;
-
-	/* Decode arguments based on how we got called */
-	gOwnDisk.use43 = (entry == 1);
-	if (gOwnDisk.use43)
-	{
-		gOwnDisk.bus = (regD5 >> 16) & 0xFF;		/* DeviceIdent */
-		gOwnDisk.id = (regD5 >> 8) & 0xFF;
-	}
-	else
-	{
-		gOwnDisk.bus = 0;
-		gOwnDisk.id = regD5 & 7;
-	}
 
 	/* If the system heap is too small, grow it before loading stage 2 */
 	size = (long)gConfig.stage2Blocks << 9;
@@ -311,18 +312,99 @@ static long LoadStage2(long entry, long regD5, Ptr partEntry, long sbData)
 		DisposePtr(stage2);
 	if (shared != NULL && !(keep & kKeepShared))
 		DisposePtr((Ptr)shared);
-	return keep & kKeepStage1;
+	return !!(keep & kKeepStage1);
 }
 
- /*
- * Load and start the picker if the user wants the menu. Header1.S calls this
- * with the values that the ROM passes in registers. Return true if the hooks
+/*
+ * Compute the checksum of a driver, as the ROM does (Technote 1189, "Driver
+ * Checksums").
+ */
+static unsigned short DriverChecksum(Ptr driver, long size)
+{
+	unsigned short	sum;
+
+	sum = 0;
+	while (size-- > 0)
+	{
+		sum += (unsigned char)*driver++;
+		sum = (sum << 1) | (sum >> 15);
+	}
+	return sum == 0 ? 0xFFFF : sum;
+}
+
+/*
+ * Load the driver that follows ours on the disk. Return NULL if there's none or
+ * if we can't load it.
+ */
+static Ptr LoadNextDriver(void)
+{
+	union
+	{
+		Block0		block0;
+		Partition	part;
+	}		b;
+	DDMap	*next;
+	Ptr		driver;
+	long	start, blocks, block, count;
+
+	/* Give up on CDs: they have larger blocks, which DiskTransfer doesn't
+	 * support
+	 */
+	if (DiskTransfer(0, 1, (Ptr)&b, false) != noErr || b.block0.sbSig != kDDMSig || b.block0.sbBlkSize != 512)
+		return NULL;
+	next = FindNextDriver(&b.block0);
+	if (next == NULL)
+		return NULL;
+	start = next->ddBlock;
+	blocks = next->ddSize;
+
+	/* Find its partition map entry, which contains the checksum */
+	block = 0;
+	do
+	{
+		block++;
+		if (DiskTransfer(block, 1, (Ptr)&b, false) != noErr || b.part.pmSig != kPMSig)
+			return NULL;
+		count = b.part.pmMapBlkCnt;
+		if (b.part.pmPyPartStart == start)
+			break;
+	}
+	while (block < count);
+	if (b.part.pmPyPartStart != start || b.part.pmBootSize > blocks << 9)
+		return NULL;
+
+	/* Once the Mac has booted, the system heap grows by itself (and we can't
+	 * move the application heap any more) but at boot, we need to grow it to
+	 * make room for the chained driver.
+	 */
+	if (IsBooting())
+		GrowSysHeap((blocks << 9) + kSysHeapFree, (long)&b);
+	driver = NewPtrSys(blocks << 9);
+	if (driver == NULL)
+		return NULL;
+
+	/* The ROM only checks the drivers whose name starts with "Maci" */
+	if (DiskTransfer(start, blocks, driver, false) != noErr
+			|| (*(long *)b.part.pmPartName == 'Maci'
+				&& DriverChecksum(driver, b.part.pmBootSize) != (unsigned short)b.part.pmBootCksum))
+	{
+		DisposePtr(driver);
+		return NULL;
+	}
+	/* Flush the CPU cache if necessary */
+	if (LMByte(kLMCPUFlag) >= 2)
+		FlushCodeCache();
+	return driver;
+}
+
+/*
+ * Load and start stage 2 if the user wants the menu. Return true if the hooks
  * need all of stage 1 kept in memory.
  */
-long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
+static bool RunPicker(long entry, long regD5)
 {
 	unsigned short saveSR = GetSR();
-	long keep = 0;
+	bool keep = false;
 
 	/*
 	 * The MacPlus ROM calls us with interrupts disabled, we need to enable
@@ -335,7 +417,7 @@ long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
 
 	/* Is the Option (or B) key pressed ? Yes => Load Stage 2 ... */
 	if (WantMenu((saveSR & kIntMask) != 0))
-		keep = LoadStage2(entry, regD5, partEntry, sbData);
+		keep = LoadStage2(entry, regD5);
 
 	/* Restore interrupts */
 	SetSR(saveSR);
@@ -355,4 +437,38 @@ long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
 		LMLong(kLMTicks) = 0;
 
 	return keep;
+}
+
+/*
+ * Run the picker, then load the disk's own driver. Header1.S calls this with
+ * the values that the ROM passes in registers. Return the address where it must
+ * call that driver, or NULL if there's none.
+ */
+Ptr RunStageOne(long entry, long regD5)
+{
+	/* Decode arguments based on how we got called */
+	gOwnDisk.use43 = (entry == 1);
+	if (gOwnDisk.use43)
+	{
+		gOwnDisk.bus = (regD5 >> 16) & 0xFF;		/* DeviceIdent */
+		gOwnDisk.id = (regD5 >> 8) & 0xFF;
+	}
+	else
+	{
+		gOwnDisk.bus = 0;
+		gOwnDisk.id = regD5 & 7;
+	}
+
+	/* A disk utility can load us long after the boot: no menu */
+	if (IsBooting())
+		gKeepStage1 = RunPicker(entry, regD5);
+
+	/*
+	 * Load a chained driver if any, and call it using the same entry point
+	 * that the ROM did for us.
+	 */
+	gNextDriver = LoadNextDriver();
+	if (gNextDriver == NULL)
+		return NULL;
+	return gOwnDisk.use43 ? gNextDriver + 8 : gNextDriver;
 }
