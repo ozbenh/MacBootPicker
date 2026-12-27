@@ -346,6 +346,7 @@ static Ptr LoadNextDriver(void)
 	DDMap	*next;
 	Ptr		driver;
 	long	start, blocks, block, count;
+	Boolean	check;
 
 	/* Give up on CDs: they have larger blocks, which DiskTransfer doesn't
 	 * support
@@ -358,7 +359,9 @@ static Ptr LoadNextDriver(void)
 	start = next->ddBlock;
 	blocks = next->ddSize;
 
-	/* Find its partition map entry, which contains the checksum */
+	/* Find its partition map entry, which contains the checksum. Very old
+	 * disks don't have one: load the driver anyway, like the ROM.
+	 */
 	block = 0;
 	do
 	{
@@ -370,7 +373,10 @@ static Ptr LoadNextDriver(void)
 			break;
 	}
 	while (block < count);
-	if (b.part.pmPyPartStart != start || b.part.pmBootSize > blocks << 9)
+
+	/* The ROM only checks the drivers whose name starts with "Maci" */
+	check = b.part.pmPyPartStart == start && *(long *)b.part.pmPartName == 'Maci';
+	if (check && b.part.pmBootSize > blocks << 9)
 		return NULL;
 
 	/* Once the Mac has booted, the system heap grows by itself (and we can't
@@ -383,10 +389,8 @@ static Ptr LoadNextDriver(void)
 	if (driver == NULL)
 		return NULL;
 
-	/* The ROM only checks the drivers whose name starts with "Maci" */
 	if (DiskTransfer(start, blocks, driver, false) != noErr
-			|| (*(long *)b.part.pmPartName == 'Maci'
-				&& DriverChecksum(driver, b.part.pmBootSize) != (unsigned short)b.part.pmBootCksum))
+			|| (check && DriverChecksum(driver, b.part.pmBootSize) != (unsigned short)b.part.pmBootCksum))
 	{
 		DisposePtr(driver);
 		return NULL;
