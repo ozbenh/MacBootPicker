@@ -251,31 +251,15 @@ OSErr DiskTransfer(long block, short count, Ptr buffer, Boolean write)
 }
 
 /*
- * Load and start the picker if the user wants the menu. Header1.S calls this
- * with the values that the ROM passes in registers. Return true if the hooks
- * need all of stage 1.
+ * We want the menu, load Stage 2
  */
-long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
+static long LoadStage2(long entry, long regD5, Ptr partEntry, long sbData)
 {
-	unsigned short	saveSR;
 	long			size, keep;
 	Ptr				stage2;
 	PickerShared	*shared;
 	Stage2Header	*header;
 	StartProc		start;
-
-	/* The Mac Plus ROM calls drivers with interrupts disabled, before Ticks
-	 * and the keyboard work. Enable them while the picker runs, and give the
-	 * keyboard a moment to report the keys.
-	 */
-	saveSR = GetSR();
-	if (saveSR & kIntMask)
-		SetSR(saveSR & ~kIntMask);
-	if (!WantMenu((saveSR & kIntMask) != 0))
-	{
-		SetSR(saveSR);
-		return 0;
-	}
 
 	/* Decode arguments based on how we got called */
 	gOwnDisk.use43 = (entry == 1);
@@ -327,6 +311,48 @@ long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
 		DisposePtr(stage2);
 	if (shared != NULL && !(keep & kKeepShared))
 		DisposePtr((Ptr)shared);
-	SetSR(saveSR);
 	return keep & kKeepStage1;
+}
+
+ /*
+ * Load and start the picker if the user wants the menu. Header1.S calls this
+ * with the values that the ROM passes in registers. Return true if the hooks
+ * need all of stage 1 kept in memory.
+ */
+long RunStageOne(long entry, long regD5, Ptr partEntry, long sbData)
+{
+	unsigned short saveSR = GetSR();
+	long keep = 0;
+
+	/*
+	 * The MacPlus ROM calls us with interrupts disabled, we need to enable
+	 * them to be able to use the keyboard. This appears safe as they would
+	 * otherwise be enabled shortly after us, and all other ROMs have them
+	 * enabled at this point.
+	 */
+	if (saveSR & kIntMask)
+		SetSR(saveSR & ~kIntMask);
+
+	/* Is the Option (or B) key pressed ? Yes => Load Stage 2 ... */
+	if (WantMenu((saveSR & kIntMask) != 0))
+		keep = LoadStage2(entry, regD5, partEntry, sbData);
+
+	/* Restore interrupts */
+	SetSR(saveSR);
+
+	/*
+	 * Workaround for MacPlus ROM bug: SCSIStat() doesn't return a value.
+	 * Some versions of the Apple CD driver call TickCount() then SCSIStat()
+	 * in a loop waiting for the bus to be free. The bug means that it
+	 * interprets the value of Ticks as the result of SCSIStat() which happens
+	 * to work when Ticks is 0 ... which it is if interrupts were never enabled.
+	 * Since we did enable them, the ticks had a chance to run and we hit the
+	 * bug and Apple driver hangs.
+	 *
+	 * So we reset Ticks back to 0 if interrupts were off.
+	 */
+	if (saveSR & kIntMask)
+		LMLong(kLMTicks) = 0;
+
+	return keep;
 }
