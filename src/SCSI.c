@@ -19,6 +19,7 @@
 
 #define kMaxDevices				64		/* More than a Mac can have, so that we always stop */
 #define kSCSIHiBusIDOffset		68		/* Offset of scsiHiBusID in a bus inquiry */
+#define kInquiryHeaderSize		5		/* INQUIRY data up to (and including) the count field */
 
 static union
 {
@@ -194,17 +195,33 @@ Boolean SCSIFindDevice(short refNum, DeviceIdent *device)
 
 /*
  * Send an INQUIRY command. The original SCSI Manager ignores the bus.
+ *
+ * Old disks can have less than "count" bytes to send, and the Mac Plus
+ * SCSIRead waits forever for the missing ones. Read the first 5 bytes, which
+ * all disks have, in order to know how many to ask for, then read the
+ * whole thing.
  */
 OSErr SCSIInquiry(short bus, short id, Ptr buffer, short count)
 {
 	char	cdb[6];
+	short	length;
+	OSErr	err;
 
+	/* We don't support reading less than 5 bytes */
+	if (count < kInquiryHeaderSize)
+		return -1;
+	ClearBytes(cdb, sizeof(cdb));
 	cdb[0] = 0x12;
-	cdb[1] = 0;
-	cdb[2] = 0;
-	cdb[3] = 0;
+	cdb[4] = kInquiryHeaderSize;
+	err = SendCommand(bus, id, cdb, 6, buffer, kInquiryHeaderSize, false);
+	if (err != noErr || count == kInquiryHeaderSize)
+		return err;
+
+	/* Byte 4 is the number of bytes that follow it */
+	length = kInquiryHeaderSize + (unsigned char)buffer[4];
+	if (count > length)
+		count = length;
 	cdb[4] = count;
-	cdb[5] = 0;
 	return SendCommand(bus, id, cdb, 6, buffer, count, false);
 }
 
