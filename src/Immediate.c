@@ -5,7 +5,7 @@
 *
 *	ImmediateMode: show the menu as soon as the ROM loads our driver.
 *
-*	The other disks have no drives yet, so ScanBus reads the SCSI disks
+*	The disks have no drives yet, so ScanBus reads the SCSI disks
 *	directly. It looks for disks with a Mac SCSI driver in their driver
 *	descriptor map, and for the Apple_HFS partitions in their partition map
 *	(Inside Macintosh: Devices, "The Structure of Block Devices"; Technote
@@ -44,11 +44,14 @@ static Boolean	gSteered;			/* The target showed up in the queue */
 static unsigned short	gMaskLater;	/* BootMask bits to clear once the target shows up */
 
 /*
- * Check whether the driver descriptor map has a driver that the ROM loads.
+ * Check whether a disk has a Mac SCSI driver, other than ours.
  */
-static Boolean HasMacDriver(unsigned char *ddm)
+static Boolean HasMacDriver(short id, unsigned char *ddm)
 {
 	short	count, i;
+
+	if (id == gOwnDisk.id)
+		return FindNextDriver((Block0 *)ddm) != NULL;
 
 	count = Get16(ddm + 16);
 	for (i = 0; i < count && i < 61; i++)
@@ -144,7 +147,7 @@ static void ScanDisk(short id)
 		LogStr(", no driver map\r");
 		return;
 	}
-	if (!HasMacDriver(b))
+	if (!HasMacDriver(id, b))
 	{
 		LogStr(", no Mac SCSI driver\r");
 		return;
@@ -180,7 +183,8 @@ static void ScanDisk(short id)
 }
 
 /*
- * List the volumes of all SCSI disks except ours.
+ * List the volumes of all SCSI disks. Ours only has some if it contains
+ * another driver.
  */
 static void ScanBus(void)
 {
@@ -188,8 +192,7 @@ static void ScanBus(void)
 
 	gPicker.volumeCount = 0;
 	for (id = 0; id < 7; id++)
-		if (id != gOwnDisk.id)
-			ScanDisk(id);
+		ScanDisk(id);
 }
 
 /*
