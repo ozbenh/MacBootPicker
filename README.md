@@ -24,13 +24,16 @@ For example: `HD6.hda`
 
 ### On an existing disk
 
-Use tools/install.py to install it on an image:
+Download `picker.img` and `tools.tgz` from the [latest release](https://github.com/ozbenh/MacBootPicker/releases/latest),
+extract `tools.tgz` in the same folder, and install the picker on a disk image (you
+need Python 3):
 
     python3 tools/install.py install disk.img new.img --driver picker.img
 
-(Or use --in-place for an in-place install into the source image)
+(Or use `--in-place` to change the source image itself)
 
-More details on the installer options below
+The picker also loads the disk's own driver. See [Installer details](#installer-details)
+for more options.
 
 ### Running it
 

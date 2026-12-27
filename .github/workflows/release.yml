@@ -30,6 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/picker.img --verify-tag \
+          tar czf tools.tgz --owner=0 --group=0 tools/install.py tools/mkpicker.py LICENSE
+          gh release create "$GITHUB_REF_NAME" build/picker.img tools.tgz --verify-tag \
             --title "MacBootPicker ${GITHUB_REF_NAME#v}" \
-            --notes "Install picker.img as the last SCSI disk (ID 6). See README.md."
+            --notes "Install picker.img as the last SCSI disk (ID 6), or use tools.tgz to install it on an existing disk image. See README.md."
