@@ -4,18 +4,35 @@
 
 A startup disk menu for old Macs masquerading as a SCSI driver.
 
-Currently for use with BlueSCSI or equivalent but should work
-anywhere (or on emulators).
+Written for use with BlueSCSI or equivalent but should work anywhere,
+on actual hard disks, on emulators...
 
 ![App Screenshot](./assets/menu.png)
 
 ## Usage
+
+The Picker can be used as a standalone SCSI disk, or installed into an existing
+disk.
+
+### Standalone (the easiest)
 
 Download `picker.img` from the [latest release](https://github.com/ozbenh/MacBootPicker/releases/latest).
 
 Install it as your last SCSI disk image on your BlueSCSI (or equivalent).
 
 For example: `HD6.hda`
+
+### On an existing disk
+
+Use tools/install.py to install it on an image:
+
+    python3 tools/install.py install disk.img new.img --driver picker.img
+
+(Or use --in-place for an in-place install into the source image)
+
+More details on the installer options below
+
+### Running it
 
 During boot, hold the Option key (On the Mac Plus, you might have to wait until
 the beep and start pressing it at that point).
@@ -46,18 +63,7 @@ wait some 20 seconds more at each boot.
 
 **Note:** The "?" disk can show briefly before the menu, always on the Mac Plus.
 
-## Installing on an existing disk
-
-The picker can also be installed on a disk that already has its own driver and
-volumes, instead of using a dedicated disk. It will be set up as the primary driver
-for the disk and will chain load that disk's real driver.
-
-A Python 3 based install tool is provided to operate on disk images:
-
-    python3 tools/install.py install disk.img new.img --driver picker.img
-
-This writes a new image and leaves `disk.img` alone. Use `--in-place` to change the
-source image itself.
+## Installer details
 
 | Command | |
 |---|---|
@@ -165,7 +171,13 @@ To read the log of a picker disk image:
 
 ## Changelog
 
-### 1.0 - 2026-12-26 : Initial release
+### 1.1 - 2026-12-27
+ - Add support for chain loading and an installer script
+ - Work around bugs on Mac Plus with Apple CD driver
+ - Don't request more INQUIRY data than a disk provides
+
+### 1.0 - 2026-12-26
+ - Initial release
 
 ## TODO
 

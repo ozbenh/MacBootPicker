@@ -25,7 +25,7 @@ endif
 # The menu shows this version. If two disks contain the picker, the newer
 # version takes over the hooks.
 VERSION_MAJOR ?= 1
-VERSION_MINOR ?= 0
+VERSION_MINOR ?= 1
 
 # 1 to keep the function names that MacsBug shows. They stay in memory too.
 MACSBUG ?= 0
